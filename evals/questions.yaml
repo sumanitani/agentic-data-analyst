@@ -1,0 +1,362 @@
+# Evaluation set: business questions with hand-written gold SQL.
+# A question is answered correctly when the agent's final table contains the gold result
+# (extra columns are allowed; numbers match within 1%). `ordered: true` means row order matters.
+# Revenue = order_items.revenue on completed orders. Data covers 2024-01-01 to 2025-12-31.
+
+- id: e01
+  difficulty: easy
+  question: How many customers do we have?
+  gold_sql: SELECT count(*) AS customers FROM customers
+
+- id: e02
+  difficulty: easy
+  question: How many completed orders were placed in 2025?
+  gold_sql: SELECT count(*) AS orders FROM orders WHERE status = 'completed' AND year(order_date) = 2025
+
+- id: e03
+  difficulty: easy
+  question: What was total revenue in 2024?
+  gold_sql: |
+    SELECT round(sum(i.revenue), 2) AS revenue
+    FROM order_items i JOIN orders o USING (order_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2024
+
+- id: e04
+  difficulty: easy
+  question: How many products are in each category?
+  gold_sql: SELECT category, count(*) AS products FROM products GROUP BY category
+
+- id: e05
+  difficulty: easy
+  question: Which supplier has the longest lead time, and how many days is it?
+  gold_sql: SELECT supplier_name, lead_time_days FROM suppliers ORDER BY lead_time_days DESC LIMIT 1
+
+- id: e06
+  difficulty: easy
+  question: What was the average order value (revenue per completed order) in 2025?
+  gold_sql: |
+    SELECT round(sum(i.revenue) / count(DISTINCT o.order_id), 2) AS avg_order_value
+    FROM orders o JOIN order_items i USING (order_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2025
+
+- id: e07
+  difficulty: easy
+  question: How many orders were cancelled in total?
+  gold_sql: SELECT count(*) AS cancelled_orders FROM orders WHERE status = 'cancelled'
+
+- id: e08
+  difficulty: easy
+  question: What was total marketing spend by channel in 2025?
+  gold_sql: SELECT channel, round(sum(spend), 2) AS spend FROM marketing_spend WHERE year(month) = 2025 GROUP BY channel
+
+- id: e09
+  difficulty: easy
+  question: How many customers are in each segment?
+  gold_sql: SELECT segment, count(*) AS customers FROM customers GROUP BY segment
+
+- id: e10
+  difficulty: easy
+  question: How many customers are in each region?
+  gold_sql: SELECT region, count(*) AS customers FROM customers GROUP BY region
+
+- id: m01
+  difficulty: medium
+  question: What was revenue by region in 2025, from highest to lowest?
+  ordered: true
+  gold_sql: |
+    SELECT c.region, round(sum(i.revenue), 2) AS revenue
+    FROM orders o JOIN order_items i USING (order_id) JOIN customers c USING (customer_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2025
+    GROUP BY c.region ORDER BY revenue DESC
+
+- id: m02
+  difficulty: medium
+  question: Show monthly revenue for 2025.
+  ordered: true
+  gold_sql: |
+    SELECT date_trunc('month', o.order_date) AS month, round(sum(i.revenue), 2) AS revenue
+    FROM orders o JOIN order_items i USING (order_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2025
+    GROUP BY 1 ORDER BY 1
+
+- id: m03
+  difficulty: medium
+  question: What were the top 5 products by revenue in 2025?
+  ordered: true
+  gold_sql: |
+    SELECT p.product_name, round(sum(i.revenue), 2) AS revenue
+    FROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2025
+    GROUP BY p.product_name ORDER BY revenue DESC LIMIT 5
+
+- id: m04
+  difficulty: medium
+  question: What was revenue by sales channel in the last quarter of the data?
+  gold_sql: |
+    SELECT o.channel, round(sum(i.revenue), 2) AS revenue
+    FROM orders o JOIN order_items i USING (order_id)
+    WHERE o.status = 'completed' AND o.order_date BETWEEN DATE '2025-10-01' AND DATE '2025-12-31'
+    GROUP BY o.channel
+
+- id: m05
+  difficulty: medium
+  question: What percentage of orders were placed on Mobile in each year?
+  gold_sql: |
+    SELECT year(order_date) AS year, round(100.0 * avg(CASE WHEN channel = 'Mobile' THEN 1 ELSE 0 END), 2) AS mobile_pct
+    FROM orders GROUP BY 1
+
+- id: m06
+  difficulty: medium
+  question: In 2025, what share of completed order lines were returned in each category (return rate in percent)?
+  gold_sql: |
+    SELECT p.category, round(100.0 * count(r.return_id) / count(*), 2) AS return_rate_pct
+    FROM order_items i JOIN orders o USING (order_id) JOIN products p USING (product_id)
+    LEFT JOIN returns r USING (order_item_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2025
+    GROUP BY p.category
+
+- id: m07
+  difficulty: medium
+  question: What was gross margin (revenue minus quantity times unit cost) by category in 2025?
+  gold_sql: |
+    SELECT p.category, round(sum(i.revenue - i.quantity * p.unit_cost), 2) AS gross_margin
+    FROM order_items i JOIN orders o USING (order_id) JOIN products p USING (product_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2025
+    GROUP BY p.category
+
+- id: m08
+  difficulty: medium
+  question: How many completed orders used each promo code?
+  gold_sql: |
+    SELECT promo_code, count(*) AS orders FROM orders
+    WHERE status = 'completed' AND promo_code IS NOT NULL GROUP BY promo_code
+
+- id: m09
+  difficulty: medium
+  question: What is the average number of order lines per completed order for each customer segment?
+  gold_sql: |
+    SELECT c.segment, round(count(i.order_item_id) * 1.0 / count(DISTINCT o.order_id), 2) AS lines_per_order
+    FROM orders o JOIN customers c USING (customer_id) JOIN order_items i USING (order_id)
+    WHERE o.status = 'completed' GROUP BY c.segment
+
+- id: m10
+  difficulty: medium
+  question: Which acquisition channel brought in the most customers who signed up in 2025, and how many?
+  gold_sql: |
+    SELECT acquisition_channel, count(*) AS customers FROM customers
+    WHERE year(signup_date) = 2025 GROUP BY acquisition_channel ORDER BY customers DESC LIMIT 1
+
+- id: m11
+  difficulty: medium
+  question: Compare revenue by category in Q3 2025 with Q3 2024, with the growth percentage.
+  gold_sql: |
+    SELECT p.category,
+           round(sum(i.revenue) FILTER (WHERE year(o.order_date) = 2024), 2) AS q3_2024,
+           round(sum(i.revenue) FILTER (WHERE year(o.order_date) = 2025), 2) AS q3_2025,
+           round(100.0 * (sum(i.revenue) FILTER (WHERE year(o.order_date) = 2025)
+                 / sum(i.revenue) FILTER (WHERE year(o.order_date) = 2024) - 1), 2) AS growth_pct
+    FROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)
+    WHERE o.status = 'completed' AND quarter(o.order_date) = 3
+    GROUP BY p.category
+
+- id: m12
+  difficulty: medium
+  question: How many distinct customers placed a completed order in each quarter of 2025?
+  ordered: true
+  gold_sql: |
+    SELECT quarter(order_date) AS quarter, count(DISTINCT customer_id) AS active_customers
+    FROM orders WHERE status = 'completed' AND year(order_date) = 2025 GROUP BY 1 ORDER BY 1
+
+- id: m13
+  difficulty: medium
+  question: What is the most common return reason for jackets, and how many returns had it?
+  gold_sql: |
+    SELECT r.reason, count(*) AS returns
+    FROM returns r JOIN order_items i USING (order_item_id) JOIN products p USING (product_id)
+    WHERE p.subcategory = 'Jackets' GROUP BY r.reason ORDER BY returns DESC LIMIT 1
+
+- id: m14
+  difficulty: medium
+  question: What was revenue by supplier in 2025, highest first?
+  ordered: true
+  gold_sql: |
+    SELECT s.supplier_name, round(sum(i.revenue), 2) AS revenue
+    FROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)
+    JOIN suppliers s USING (supplier_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2025
+    GROUP BY s.supplier_name ORDER BY revenue DESC
+
+- id: m15
+  difficulty: medium
+  question: What were the top 3 states by revenue in the West region in 2025?
+  ordered: true
+  gold_sql: |
+    SELECT c.state, round(sum(i.revenue), 2) AS revenue
+    FROM orders o JOIN order_items i USING (order_id) JOIN customers c USING (customer_id)
+    WHERE o.status = 'completed' AND year(o.order_date) = 2025 AND c.region = 'West'
+    GROUP BY c.state ORDER BY revenue DESC LIMIT 3
+
+- id: h01
+  difficulty: hard
+  question: Which region had the lowest year-over-year revenue growth in Q3 2025 compared with Q3 2024, and what was the growth percentage?
+  gold_sql: |
+    WITH q AS (
+      SELECT c.region,
+             sum(i.revenue) FILTER (WHERE year(o.order_date) = 2024) AS rev_2024,
+             sum(i.revenue) FILTER (WHERE year(o.order_date) = 2025) AS rev_2025
+      FROM orders o JOIN order_items i USING (order_id) JOIN customers c USING (customer_id)
+      WHERE o.status = 'completed' AND quarter(o.order_date) = 3
+      GROUP BY c.region)
+    SELECT region, round(100.0 * (rev_2025 / rev_2024 - 1), 2) AS growth_pct
+    FROM q ORDER BY growth_pct LIMIT 1
+
+- id: h02
+  difficulty: hard
+  question: What was quarter-over-quarter revenue growth (in percent) for each quarter of 2025?
+  ordered: true
+  gold_sql: |
+    WITH q AS (
+      SELECT date_trunc('quarter', o.order_date) AS qtr, sum(i.revenue) AS revenue
+      FROM orders o JOIN order_items i USING (order_id)
+      WHERE o.status = 'completed' GROUP BY 1)
+    SELECT qtr, round(100.0 * (revenue / lag(revenue) OVER (ORDER BY qtr) - 1), 2) AS qoq_growth_pct
+    FROM q QUALIFY year(qtr) = 2025 ORDER BY qtr
+
+- id: h03
+  difficulty: hard
+  question: What was the quarterly return rate (percent of completed order lines returned) for jackets from EverDry Apparel?
+  ordered: true
+  gold_sql: |
+    SELECT date_trunc('quarter', o.order_date) AS qtr, round(100.0 * count(r.return_id) / count(*), 2) AS return_rate_pct
+    FROM order_items i JOIN orders o USING (order_id) JOIN products p USING (product_id)
+    JOIN suppliers s USING (supplier_id) LEFT JOIN returns r USING (order_item_id)
+    WHERE o.status = 'completed' AND p.subcategory = 'Jackets' AND s.supplier_name = 'EverDry Apparel'
+    GROUP BY 1 ORDER BY 1
+
+- id: h04
+  difficulty: hard
+  question: How many customers placed a completed order in 2024 but none in 2025?
+  gold_sql: |
+    SELECT count(*) AS lapsed_customers FROM (
+      SELECT customer_id FROM orders WHERE status = 'completed' AND year(order_date) = 2024
+      EXCEPT
+      SELECT customer_id FROM orders WHERE status = 'completed' AND year(order_date) = 2025)
+
+- id: h05
+  difficulty: hard
+  question: Among customers with at least one completed order in 2025, what percentage placed two or more?
+  gold_sql: |
+    WITH c AS (
+      SELECT customer_id, count(*) AS n FROM orders
+      WHERE status = 'completed' AND year(order_date) = 2025 GROUP BY customer_id)
+    SELECT round(100.0 * avg(CASE WHEN n >= 2 THEN 1 ELSE 0 END), 2) AS repeat_pct FROM c
+
+- id: h06
+  difficulty: hard
+  question: What was revenue per marketing dollar (revenue divided by total marketing spend) for each month of 2025?
+  ordered: true
+  gold_sql: |
+    WITH r AS (
+      SELECT date_trunc('month', o.order_date) AS month, sum(i.revenue) AS revenue
+      FROM orders o JOIN order_items i USING (order_id)
+      WHERE o.status = 'completed' AND year(o.order_date) = 2025 GROUP BY 1),
+    m AS (SELECT month, sum(spend) AS spend FROM marketing_spend WHERE year(month) = 2025 GROUP BY 1)
+    SELECT r.month, round(r.revenue / m.spend, 2) AS revenue_per_marketing_dollar
+    FROM r JOIN m USING (month) ORDER BY r.month
+
+- id: h07
+  difficulty: hard
+  question: What was the top category by revenue in each region in 2025?
+  gold_sql: |
+    SELECT region, category, revenue FROM (
+      SELECT c.region, p.category, round(sum(i.revenue), 2) AS revenue,
+             row_number() OVER (PARTITION BY c.region ORDER BY sum(i.revenue) DESC) AS rk
+      FROM orders o JOIN order_items i USING (order_id) JOIN customers c USING (customer_id)
+      JOIN products p USING (product_id)
+      WHERE o.status = 'completed' AND year(o.order_date) = 2025
+      GROUP BY c.region, p.category) WHERE rk = 1
+
+- id: h08
+  difficulty: hard
+  question: What was net revenue (revenue minus refunds on returned lines) for each year?
+  ordered: true
+  gold_sql: |
+    SELECT year(o.order_date) AS year, round(sum(i.revenue) - coalesce(sum(r.refund_amount), 0), 2) AS net_revenue
+    FROM orders o JOIN order_items i USING (order_id) LEFT JOIN returns r USING (order_item_id)
+    WHERE o.status = 'completed' GROUP BY 1 ORDER BY 1
+
+- id: h09
+  difficulty: hard
+  question: For each acquisition channel, what is the average number of days between a customer's signup and their first completed order?
+  gold_sql: |
+    WITH f AS (SELECT customer_id, min(order_date) AS first_order FROM orders WHERE status = 'completed' GROUP BY 1)
+    SELECT c.acquisition_channel, round(avg(f.first_order - c.signup_date), 2) AS avg_days_to_first_order
+    FROM customers c JOIN f USING (customer_id) GROUP BY 1
+
+- id: h10
+  difficulty: hard
+  question: Show Climbing revenue for each month of 2025.
+  ordered: true
+  gold_sql: |
+    SELECT date_trunc('month', o.order_date) AS month, round(sum(i.revenue), 2) AS climbing_revenue
+    FROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)
+    WHERE o.status = 'completed' AND p.category = 'Climbing' AND year(o.order_date) = 2025
+    GROUP BY 1 ORDER BY 1
+
+- id: h11
+  difficulty: hard
+  question: Which product subcategory had the largest increase in return rate (percentage points of completed order lines returned) from 2024 to 2025?
+  gold_sql: |
+    WITH r AS (
+      SELECT p.subcategory, year(o.order_date) AS yr, 100.0 * count(rt.return_id) / count(*) AS rate
+      FROM order_items i JOIN orders o USING (order_id) JOIN products p USING (product_id)
+      LEFT JOIN returns rt USING (order_item_id) WHERE o.status = 'completed' GROUP BY 1, 2)
+    SELECT subcategory,
+           round(max(rate) FILTER (WHERE yr = 2025) - max(rate) FILTER (WHERE yr = 2024), 2) AS increase_pp
+    FROM r GROUP BY subcategory ORDER BY increase_pp DESC LIMIT 1
+
+- id: h12
+  difficulty: hard
+  question: Show the cumulative (running total) revenue by month for 2025.
+  ordered: true
+  gold_sql: |
+    WITH m AS (
+      SELECT date_trunc('month', o.order_date) AS month, sum(i.revenue) AS revenue
+      FROM orders o JOIN order_items i USING (order_id)
+      WHERE o.status = 'completed' AND year(o.order_date) = 2025 GROUP BY 1)
+    SELECT month, round(sum(revenue) OVER (ORDER BY month), 2) AS cumulative_revenue FROM m ORDER BY month
+
+- id: h13
+  difficulty: hard
+  question: What share of revenue (in percent) came from Enterprise customers in each year?
+  ordered: true
+  gold_sql: |
+    SELECT year(o.order_date) AS year,
+           round(100.0 * sum(i.revenue) FILTER (WHERE c.segment = 'Enterprise') / sum(i.revenue), 2) AS enterprise_share_pct
+    FROM orders o JOIN order_items i USING (order_id) JOIN customers c USING (customer_id)
+    WHERE o.status = 'completed' GROUP BY 1 ORDER BY 1
+
+- id: h14
+  difficulty: hard
+  question: In June to August 2025, what was the average order value for completed orders with a promo code versus without one?
+  gold_sql: |
+    WITH o AS (
+      SELECT o.order_id, o.promo_code IS NOT NULL AS used_promo, sum(i.revenue) AS value
+      FROM orders o JOIN order_items i USING (order_id)
+      WHERE o.status = 'completed' AND o.order_date BETWEEN DATE '2025-06-01' AND DATE '2025-08-31'
+      GROUP BY 1, 2)
+    SELECT used_promo, round(avg(value), 2) AS avg_order_value FROM o GROUP BY used_promo
+
+- id: h15
+  difficulty: hard
+  question: Which supplier's revenue fell the most in percentage terms in Q3 2025 versus Q3 2024, and by how much?
+  gold_sql: |
+    WITH s AS (
+      SELECT su.supplier_name,
+             sum(i.revenue) FILTER (WHERE year(o.order_date) = 2024) AS rev_2024,
+             sum(i.revenue) FILTER (WHERE year(o.order_date) = 2025) AS rev_2025
+      FROM orders o JOIN order_items i USING (order_id) JOIN products p USING (product_id)
+      JOIN suppliers su USING (supplier_id)
+      WHERE o.status = 'completed' AND quarter(o.order_date) = 3 GROUP BY 1)
+    SELECT supplier_name, round(100.0 * (rev_2025 / rev_2024 - 1), 2) AS change_pct
+    FROM s ORDER BY change_pct LIMIT 1

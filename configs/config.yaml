@@ -1,0 +1,32 @@
+# Settings for the AI data analyst. Environment variables LLM_PROVIDER and LLM_MODEL override the llm block.
+llm:
+  provider: anthropic            # anthropic | openai
+  model: claude-sonnet-4-5       # use a current model ID from your provider's docs
+  temperature: 0                 # set to null for models that only accept the default temperature
+  # Optional USD prices per 1M tokens for cost reporting. Leave null to report tokens only.
+  price_per_mtok_input: null
+  price_per_mtok_output: null
+
+warehouse:
+  path: data/warehouse.duckdb
+  seed: 42
+  n_customers: 8000
+  daily_orders_base: 75          # average orders per day before growth and seasonality
+  start_date: "2024-01-01"
+  end_date: "2025-12-31"
+
+agent:
+  max_plan_steps: 3
+  max_sql_attempts: 3            # tries per step, including self-corrections after SQL errors
+  max_revisions: 1               # how many times the critic can send the work back
+  max_result_rows: 2000
+  approval_row_threshold: 1500000  # queries estimated to scan more rows than this need human approval
+  sandbox_timeout_s: 30
+
+mcp:
+  transport: stdio               # stdio: spawn the MCP server as a subprocess | local: call DuckDB directly
+
+paths:
+  runs_dir: runs
+  checkpoint_db: runs/checkpoints.sqlite
+  reports_dir: reports

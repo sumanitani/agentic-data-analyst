@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentic-data-analyst"
+version = "0.1.0"
+description = "A LangGraph multi-step AI data analyst that queries a warehouse through its own MCP server, checks its own work and asks a human before expensive queries."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Suman Itani" }]
+requires-python = ">=3.11"
+dependencies = [
+  "langgraph>=1.0,<2",
+  "langgraph-checkpoint-sqlite>=3.0",
+  "langchain>=1.0,<2",
+  "langchain-core>=1.0,<2",
+  "langchain-anthropic>=1.0",
+  "langchain-openai>=1.0",
+  "mcp>=2.0,<3",
+  "duckdb>=1.1",
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "matplotlib>=3.8",
+  "scipy>=1.11",
+  "pydantic>=2.7",
+  "pyyaml>=6.0",
+  "python-dotenv>=1.0",
+  "streamlit>=1.40",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+analyst = "data_analyst_agent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
